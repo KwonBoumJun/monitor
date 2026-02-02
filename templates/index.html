@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smooth Cooking Monitor</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <style>
+      .debug-panel {
+        background: #fff3cd;
+        border: 1px solid #ffeaa7;
+        border-radius: 5px;
+        padding: 10px;
+        margin: 10px 0;
+        font-family: monospace;
+        font-size: 12px;
+      }
+      .error {
+        color: #dc3545;
+        font-weight: bold;
+      }
+      .success {
+        color: #28a745;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🍳 Smooth Cooking Monitor</h1>
+
+      <!-- 디버그 정보 -->
+      <div class="debug-panel">
+        <div id="debug-info">Checking connection...</div>
+      </div>
+
+      <div class="main-content">
+        <div class="video-container">
+          <h2>🎥 Live Camera Feed</h2>
+          <img
+            src="/video_feed"
+            width="640"
+            height="480"
+            alt="Live Camera Feed"
+            onerror="document.getElementById('debug-info').innerHTML += '<br>❌ Video feed error'"
+          />
+        </div>
+
+        <div class="status-container">
+          <h2>👨‍🍳 Cooking Status</h2>
+          <div id="status">Loading status...</div>
+
+          <div class="controls">
+            <button onclick="prevStep()">⬅️ Previous Step</button>
+            <button onclick="nextStep()">Next Step ➡️</button>
+            <button onclick="resetRecipe()">🔄 Reset Recipe</button>
+            <button onclick="toggleTimer()">⏯️ Pause/Resume Timer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // 디버그 정보 업데이트
+      async function updateDebugInfo() {
+        try {
+          const response = await fetch("/status");
+          if (response.ok) {
+            const data = await response.json();
+            document.getElementById(
+              "debug-info"
+            ).innerHTML = `✅ API Connected | Step: ${data.step_number} | Pose: ${data.current_pose} | Confidence: ${data.step_confidence}%`;
+          } else {
+            document.getElementById(
+              "debug-info"
+            ).innerHTML = `❌ API Error: ${response.status}`;
+          }
+        } catch (error) {
+          document.getElementById(
+            "debug-info"
+          ).innerHTML = `❌ Connection Failed: ${error.message}`;
+        }
+      }
+
+      // 상태 업데이트
+      async function updateStatus() {
+        try {
+          const response = await fetch("/status");
+          const status = await response.json();
+
+          document.getElementById("status").innerHTML = `
+                    <div class="status-card">
+                        <h3>Step ${status.step_number}/${status.total_steps}: ${
+            status.step_title
+          }</h3>
+                        <p><strong>Instruction:</strong> ${
+                          status.step_instruction
+                        }</p>
+                        <p><strong>Current Pose:</strong> <span class="pose-badge">${
+                          status.current_pose
+                        }</span></p>
+                        <p><strong>Detected Utensils:</strong> ${
+                          status.detected_utensils.join(", ") || "None"
+                        }</p>
+                        <p><strong>Detected Ingredients:</strong> ${
+                          status.detected_ingredients.join(", ") || "None"
+                        }</p>
+                        <p><strong>Step Confidence:</strong> ${
+                          status.step_confidence
+                        }%</p>
+                        <p><strong>Timer:</strong> ${
+                          status.timer.remaining_formatted
+                        } ${status.timer.paused ? "(Paused)" : ""}</p>
+                        <p><strong>Tips:</strong> ${status.tips}</p>
+                    </div>
+                `;
+        } catch (error) {
+          document.getElementById("status").innerHTML = `
+                    <div class="error">
+                        ❌ Error loading status: ${error.message}
+                    </div>
+                `;
+        }
+      }
+
+      // 컨트롤 함수들
+      async function nextStep() {
+        try {
+          await fetch("/next_step", { method: "POST" });
+          updateStatus();
+        } catch (error) {
+          console.error("Next step error:", error);
+        }
+      }
+
+      async function prevStep() {
+        try {
+          await fetch("/prev_step", { method: "POST" });
+          updateStatus();
+        } catch (error) {
+          console.error("Previous step error:", error);
+        }
+      }
+
+      async function resetRecipe() {
+        try {
+          await fetch("/reset", { method: "POST" });
+          updateStatus();
+        } catch (error) {
+          console.error("Reset error:", error);
+        }
+      }
+
+      async function toggleTimer() {
+        try {
+          await fetch("/pause_timer", { method: "POST" });
+          updateStatus();
+        } catch (error) {
+          console.error("Timer toggle error:", error);
+        }
+      }
+
+      // 초기화
+      document.addEventListener("DOMContentLoaded", function () {
+        updateDebugInfo();
+        updateStatus();
+
+        // 1초마다 상태 업데이트
+        setInterval(updateStatus, 1000);
+        setInterval(updateDebugInfo, 5000); // 5초마다 디버그 정보 업데이트
+      });
+    </script>
+  </body>
+</html>
